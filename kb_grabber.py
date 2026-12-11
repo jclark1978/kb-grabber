@@ -82,9 +82,11 @@ class Fetcher:
                 self.consecutive_403 += 1
                 if self.consecutive_403 >= self.max_403:
                     raise Blocked(f"{self.consecutive_403} consecutive 403s; last {url}")
+                print(f"  ! 403 on {url}; waiting {60 * (attempt + 1)}s", file=sys.stderr, flush=True)
                 time.sleep(60 * (attempt + 1))
                 continue
             if r.status_code in (429, 500, 502, 503, 504):
+                print(f"  ! HTTP {r.status_code} on {url}; backing off", file=sys.stderr, flush=True)
                 ra = r.headers.get("Retry-After")
                 time.sleep(int(ra) if ra and ra.isdigit() else 2 ** attempt * 10)
                 continue
@@ -275,6 +277,7 @@ def main() -> int:
 
     f = Fetcher(delay=args.delay)
     state = load_state()
+    print("Loading KB category list...", flush=True)
     cats = kb_categories(f)
     wanted = set(args.category or cats)
     unknown = wanted - set(cats)
@@ -283,6 +286,7 @@ def main() -> int:
         return 2
     print(f"{len(cats)} KB categories, {sum(c['listed_count'] for c in cats.values())} articles listed")
 
+    print("Reading topic sitemaps (~68k URLs)...", flush=True)
     todo = []
     seen = set()
     for url, lastmod in sitemap_topics(f):
